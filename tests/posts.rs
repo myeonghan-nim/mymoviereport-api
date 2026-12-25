@@ -265,3 +265,17 @@ async fn concurrent_posts_with_the_same_new_hashtags_all_succeed(pool: PgPool) {
         }
     }
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn nul_character_in_text_is_422(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let token = app.signup("alice").await;
+
+    for key in ["title", "content"] {
+        let body = with(post_body(), key, json!("a\u{0}b"));
+        let (status, body) = app.post_json_as(&token, "/posts", body).await;
+
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{key}");
+        assert_eq!(body["error"]["code"], "validation");
+    }
+}

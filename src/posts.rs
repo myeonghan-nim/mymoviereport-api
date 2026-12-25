@@ -139,6 +139,12 @@ impl UpdatePostRequest {
                 "제목은 1자에서 100자까지입니다".to_string(),
             ));
         }
+        // PostgreSQL text cannot hold a NUL; refusing it here keeps it from becoming a 500.
+        if self.title.contains('\0') || self.content.contains('\0') {
+            return Err(AppError::Validation(
+                "제목과 본문에 쓸 수 없는 문자가 있습니다".to_string(),
+            ));
+        }
         if self.content.chars().count() > 5000 {
             return Err(AppError::Validation("본문은 5,000자까지입니다".to_string()));
         }

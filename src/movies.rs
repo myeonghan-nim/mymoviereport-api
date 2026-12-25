@@ -113,12 +113,19 @@ async fn list_movies(
     let page = pagination::page_number(query.page)?;
     let min_score = query.min_score.unwrap_or(0.0);
     let max_score = query.max_score.unwrap_or(10.0);
-    if min_score > max_score {
+    if min_score.is_nan() || max_score.is_nan() || min_score > max_score {
         return Err(AppError::Validation(
-            "최저 평점이 최고 평점보다 큽니다".to_string(),
+            "평점 범위가 올바르지 않습니다".to_string(),
         ));
     }
-    let pattern = contains_pattern(query.q.as_deref().unwrap_or(""));
+    let q = query.q.as_deref().unwrap_or("");
+    // PostgreSQL text cannot hold a NUL; refusing it here keeps it from becoming a 500.
+    if q.contains('\0') {
+        return Err(AppError::Validation(
+            "검색어에 쓸 수 없는 문자가 있습니다".to_string(),
+        ));
+    }
+    let pattern = contains_pattern(q);
     let by_score = matches!(query.sort, Some(MovieSort::Score));
 
     let total = sqlx::query_scalar!(

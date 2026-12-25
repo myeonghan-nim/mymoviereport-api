@@ -218,3 +218,15 @@ async fn movie_detail_counts_public_posts_only(pool: PgPool) {
     assert_eq!(body["post_count"], 2);
     assert_eq!(body["user_score_avg"], 7.0);
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn movies_rejects_values_the_database_cannot_take(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+
+    for query in ["q=%00", "min_score=NaN", "max_score=NaN"] {
+        let (status, body) = app.get(&format!("/movies?{query}")).await;
+
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{query}");
+        assert_eq!(body["error"]["code"], "validation");
+    }
+}
