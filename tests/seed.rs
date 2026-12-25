@@ -63,3 +63,24 @@ async fn people_names_have_no_markup(pool: PgPool) {
 
     assert_eq!(count(&pool, "people WHERE name LIKE '%<%'").await, 0);
 }
+
+/// Movies are upserted in place; replacing them would cascade and delete every post.
+#[sqlx::test(migrations = "./migrations")]
+async fn reseeding_keeps_posts(pool: PgPool) {
+    seed::run(&pool).await.unwrap();
+    sqlx::query("INSERT INTO users (username, password_hash) VALUES ('alice', 'x')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO posts (user_id, movie_id, title, content, score, published)
+         SELECT id, 1, 't', 'c', 5, true FROM users",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    seed::run(&pool).await.unwrap();
+
+    assert_eq!(count(&pool, "posts").await, 1);
+}

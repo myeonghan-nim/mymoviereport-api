@@ -180,8 +180,11 @@ async fn others_private_post_cannot_be_probed_by_writing(pool: PgPool) {
     let post = app.create_post(&alice, 1, 8, false).await;
     let path = format!("/posts/{}", post["id"]);
 
+    let change = json!({ "title": "남의 글", "content": "", "score": 1, "published": true });
+    let (put, _) = app.put_json_as(&bob, &path, change).await;
     let (delete, _) = app.delete_as(&bob, &path).await;
 
+    assert_eq!(put, StatusCode::NOT_FOUND);
     assert_eq!(delete, StatusCode::NOT_FOUND);
     assert_eq!(app.get_as(&alice, &path).await.0, StatusCode::OK);
 }

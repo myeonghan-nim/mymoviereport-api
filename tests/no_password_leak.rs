@@ -12,10 +12,11 @@ async fn no_response_contains_password(pool: PgPool) {
 
     let (_, signup) = app.post_json("/auth/signup", credentials.clone()).await;
     let token = signup["token"].as_str().unwrap().to_string();
-    let (_, login) = app.post_json("/auth/login", credentials).await;
+    let (login_status, login) = app.post_json("/auth/login", credentials).await;
     let (_, created) = app.post_json_as(&token, "/posts", post.clone()).await;
     let post_path = format!("/posts/{}", created["id"]);
-    let (_, updated) = app.put_json_as(&token, &post_path, post).await;
+    let (update_status, updated) = app.put_json_as(&token, &post_path, post).await;
+    assert!(login_status.is_success() && update_status.is_success());
     let mut bodies = vec![
         ("signup".to_string(), signup),
         ("login".to_string(), login),

@@ -243,3 +243,32 @@ async fn aggregates_require_login(pool: PgPool) {
         assert_eq!(app.get(path).await.0, StatusCode::UNAUTHORIZED, "{path}");
     }
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn hot_tie_puts_higher_movie_id_first(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let token = app.signup("alice").await;
+    let (_, low) = app.get("/movies?sort=score&page=15").await;
+    let mut pair = [ids(&low["items"])[0], ids(&low["items"])[1]];
+    pair.sort();
+    app.create_post(&token, pair[1], 8, true).await;
+    app.create_post(&token, pair[0], 8, true).await;
+
+    let (_, hot) = app.get("/movies/hot").await;
+
+    assert_eq!(ids(&hot)[..2], [pair[1], pair[0]]);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn genre_stats_tie_puts_lower_genre_id_first(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let token = app.signup("alice").await;
+    let [(lower, lower_movies), (higher, higher_movies)] = two_big_genres();
+    app.create_post(&token, higher_movies[0], 8, true).await;
+    app.create_post(&token, lower_movies[0], 8, true).await;
+
+    let (_, body) = app.get_as(&token, "/me/genre-stats").await;
+
+    assert_eq!(body[0]["genre"]["id"], lower);
+    assert_eq!(body[1]["genre"]["id"], higher);
+}

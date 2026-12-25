@@ -206,6 +206,18 @@ fn contains_pattern(q: &str) -> String {
     format!("%{escaped}%")
 }
 
+#[cfg(test)]
+mod tests {
+    use super::contains_pattern;
+
+    #[test]
+    fn contains_pattern_escapes_what_like_treats_specially() {
+        assert_eq!(contains_pattern(""), "%%");
+        assert_eq!(contains_pattern("겨울"), "%겨울%");
+        assert_eq!(contains_pattern(r"50%_\"), r"%50\%\_\\%");
+    }
+}
+
 /// Summaries in the order of `ids`; ids that match no movie are skipped.
 pub async fn summaries_by_ids(pool: &PgPool, ids: &[i64]) -> Result<Vec<MovieSummary>, AppError> {
     let rows = sqlx::query!(
