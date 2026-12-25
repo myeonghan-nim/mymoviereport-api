@@ -69,6 +69,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/genres", get(genres))
         .route("/movies", get(list))
+        .route("/movies/hot", get(hot))
         .route("/movies/{id}", get(detail))
 }
 
@@ -130,6 +131,28 @@ async fn list(
 
     let items = summaries_by_ids(&state.pool, &ids).await?;
     Ok(Json(Page::new(items, page, PER_PAGE, total)))
+}
+
+/// The movies with the most public posts in the last 7 days. The list is always full:
+/// when fewer movies have recent posts, the best-scored of the rest fill it up.
+async fn hot(State(state): State<AppState>) -> Result<Json<Vec<MovieSummary>>, AppError> {
+    let ids = sqlx::query_scalar!(
+        "WITH recent AS (
+           SELECT movie_id, count(*) AS posts FROM posts
+           WHERE published AND created_at > now() - interval '7 days'
+           GROUP BY movie_id
+         )
+         SELECT m.id FROM movies m
+         LEFT JOIN recent ON recent.movie_id = m.id
+         ORDER BY recent.posts DESC NULLS LAST,
+                  CASE WHEN recent.posts IS NULL THEN m.score END DESC,
+                  m.id DESC
+         LIMIT $1",
+        PER_PAGE
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    Ok(Json(summaries_by_ids(&state.pool, &ids).await?))
 }
 
 /// A LIKE pattern that finds `q` anywhere, with LIKE's own special characters escaped.

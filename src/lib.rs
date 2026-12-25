@@ -8,6 +8,7 @@ pub mod pagination;
 pub mod posts;
 pub mod seed;
 pub mod state;
+pub mod users;
 
 use axum::routing::get;
 use axum::{Json, Router};
@@ -23,6 +24,7 @@ pub fn app(state: AppState) -> Router {
         .merge(me::router())
         .merge(movies::router())
         .merge(posts::router())
+        .merge(users::router())
         .fallback(not_found)
         .with_state(state)
 }

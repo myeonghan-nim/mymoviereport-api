@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.id FROM movies m\n         WHERE m.genre_id = (\n                 SELECT liked.genre_id FROM posts p\n                 JOIN movies liked ON liked.id = p.movie_id\n                 WHERE p.user_id = $1\n                 GROUP BY liked.genre_id\n                 ORDER BY sum(p.score) DESC, liked.genre_id\n                 LIMIT 1\n               )\n           AND NOT EXISTS (SELECT 1 FROM posts p WHERE p.user_id = $1 AND p.movie_id = m.id)\n         ORDER BY m.score DESC, m.id DESC\n         LIMIT $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "movies",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "6b529425bba592d962fc8702292f3348f346cf81e60a4626bb9def008cf8bd27"
+}
