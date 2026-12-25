@@ -3,10 +3,11 @@ services:
     image: postgres:19-alpine
     environment:
       POSTGRES_USER: mymoviereport
-      POSTGRES_PASSWORD: mymoviereport
+      # Example value for local runs only; override it anywhere reachable from a network.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mymoviereport}
       POSTGRES_DB: mymoviereport
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - db-data:/var/lib/postgresql
     healthcheck:
