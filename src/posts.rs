@@ -12,7 +12,7 @@ use crate::extract::{AppJson, AppPath, AppQuery};
 use crate::pagination::{self, Page, PageQuery};
 use crate::state::AppState;
 
-const MAX_PER_PAGE: i64 = 24;
+pub const MAX_PER_PAGE: i64 = 24;
 
 #[derive(Serialize)]
 pub struct PostAuthor {
