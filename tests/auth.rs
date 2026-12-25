@@ -121,6 +121,37 @@ async fn login_wrong_password_and_unknown_user_look_same(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "./migrations")]
+async fn login_locks_after_five_failures(pool: PgPool) {
+    let app = TestApp::new(pool);
+    app.signup("alice").await;
+    for _ in 0..5 {
+        let (status, _) = login(&app, "alice", "wrong-password").await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+    }
+
+    let (status, body) = login(&app, "alice", TEST_PASSWORD).await;
+
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(body["error"]["code"], "too_many_requests");
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn login_success_resets_failures(pool: PgPool) {
+    let app = TestApp::new(pool);
+    app.signup("alice").await;
+    for _ in 0..4 {
+        login(&app, "alice", "wrong-password").await;
+    }
+    assert_eq!(login(&app, "alice", TEST_PASSWORD).await.0, StatusCode::OK);
+
+    for _ in 0..4 {
+        let (status, _) = login(&app, "alice", "wrong-password").await;
+
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+    }
+}
+
+#[sqlx::test(migrations = "./migrations")]
 async fn tampered_and_expired_token_is_401(pool: PgPool) {
     let app = TestApp::new(pool);
     let token = app.signup("alice").await;

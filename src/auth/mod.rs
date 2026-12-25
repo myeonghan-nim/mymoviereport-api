@@ -1,4 +1,5 @@
 pub mod extract;
+pub mod limiter;
 pub mod password;
 pub mod token;
 
@@ -81,10 +82,11 @@ async fn login(
     State(state): State<AppState>,
     AppJson(body): AppJson<Credentials>,
 ) -> Result<Json<TokenResponse>, AppError> {
-    // No account can have such a name.
+    // No account can have such a name, and refusing here keeps limiter keys short.
     if !is_valid_username(&body.username) {
         return Err(AppError::Unauthorized);
     }
+    state.login_limiter.check(&body.username)?;
 
     let user = sqlx::query!(
         "SELECT id, password_hash FROM users WHERE username = $1",
@@ -101,6 +103,7 @@ async fn login(
         _ => return Err(AppError::Unauthorized),
     };
 
+    state.login_limiter.reset(&body.username);
     let token = state.jwt.issue(id);
     Ok(Json(TokenResponse { token }))
 }
