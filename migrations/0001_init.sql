@@ -44,5 +44,7 @@ CREATE TABLE hashtags (
 CREATE TABLE post_hashtags (
   post_id BIGINT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
   hashtag_id BIGINT NOT NULL REFERENCES hashtags(id) ON DELETE CASCADE,
+  -- Order of first appearance in the post, so tags come back the way they were written.
+  position INT NOT NULL,
   PRIMARY KEY (post_id, hashtag_id)
 );

@@ -204,3 +204,17 @@ async fn movie_detail_missing_is_404(pool: PgPool) {
         assert_eq!(body["error"]["code"], "not_found");
     }
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn movie_detail_counts_public_posts_only(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let token = app.signup("alice").await;
+    app.create_post(&token, 1, 8, true).await;
+    app.create_post(&token, 1, 6, true).await;
+    app.create_post(&token, 1, 1, false).await;
+
+    let (_, body) = app.get("/movies/1").await;
+
+    assert_eq!(body["post_count"], 2);
+    assert_eq!(body["user_score_avg"], 7.0);
+}

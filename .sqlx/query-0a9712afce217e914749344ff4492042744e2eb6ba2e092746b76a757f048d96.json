@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO post_hashtags (post_id, hashtag_id, position)\n         SELECT $1, h.id, written.position\n         FROM UNNEST($2::text[]) WITH ORDINALITY AS written(tag, position)\n         JOIN hashtags h ON h.tag = written.tag",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0a9712afce217e914749344ff4492042744e2eb6ba2e092746b76a757f048d96"
+}

@@ -5,6 +5,7 @@ pub mod extract;
 pub mod me;
 pub mod movies;
 pub mod pagination;
+pub mod posts;
 pub mod seed;
 pub mod state;
 
@@ -21,6 +22,7 @@ pub fn app(state: AppState) -> Router {
         .merge(auth::router())
         .merge(me::router())
         .merge(movies::router())
+        .merge(posts::router())
         .fallback(not_found)
         .with_state(state)
 }

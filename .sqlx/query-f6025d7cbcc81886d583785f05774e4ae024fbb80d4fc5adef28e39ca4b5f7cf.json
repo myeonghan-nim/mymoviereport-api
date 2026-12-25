@@ -1,0 +1,172 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.title, p.content, p.score, p.published, p.created_at, p.updated_at,\n                  u.id AS author_id, u.username AS author_username,\n                  m.id AS movie_id, m.title_ko AS movie_title_ko,\n                  m.poster_thumb_url AS movie_poster_thumb_url,\n                  ARRAY(SELECT h.tag FROM post_hashtags ph\n                        JOIN hashtags h ON h.id = ph.hashtag_id\n                        WHERE ph.post_id = p.id ORDER BY ph.position) AS \"hashtags!\"\n           FROM posts p\n           JOIN users u ON u.id = p.user_id\n           JOIN movies m ON m.id = p.movie_id\n           WHERE ($1::bigint IS NULL OR p.id = $1)\n             AND ($2::bigint IS NULL OR p.movie_id = $2)\n             AND ($3::bigint IS NULL OR p.user_id = $3)\n             AND (p.published OR p.user_id = $4)\n           ORDER BY p.id DESC\n           LIMIT $5 OFFSET $6",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "content",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "content"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "score",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "score"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "published",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "published"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "posts",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "author_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "author_username",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "username"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "movie_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "movies",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "movie_title_ko",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "movies",
+            "name": "title_ko"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "movie_poster_thumb_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "movies",
+            "name": "poster_thumb_url"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "hashtags!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "f6025d7cbcc81886d583785f05774e4ae024fbb80d4fc5adef28e39ca4b5f7cf"
+}

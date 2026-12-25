@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE posts SET title = $1, content = $2, score = $3, published = $4, updated_at = now()\n         WHERE id = $5",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int2",
+        "Bool",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "072c70d146e92b28f29884732c2c3c7fc4175489eb1f561785890a72af9c9070"
+}

@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"count!\" FROM posts p\n           WHERE ($1::bigint IS NULL OR p.movie_id = $1)\n             AND ($2::bigint IS NULL OR p.user_id = $2)\n             AND (p.published OR p.user_id = $3)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f94e019f01590422b85e98b309705e30680be0acc7306ad5e4a442385fb87631"
+}

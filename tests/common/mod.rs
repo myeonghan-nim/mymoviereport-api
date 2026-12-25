@@ -57,6 +57,23 @@ impl TestApp {
         body["token"].as_str().unwrap().to_string()
     }
 
+    /// Posts about `movie_id` with fixed text and returns the created post.
+    pub async fn create_post(
+        &self,
+        token: &str,
+        movie_id: i64,
+        score: i64,
+        published: bool,
+    ) -> Value {
+        let body = serde_json::json!({
+            "movie_id": movie_id, "title": "제목", "content": "본문 #태그",
+            "score": score, "published": published,
+        });
+        let (status, body) = self.post_json_as(token, "/posts", body).await;
+        assert_eq!(status, StatusCode::CREATED, "create post failed: {body}");
+        body
+    }
+
     pub async fn request(
         &self,
         method: Method,
