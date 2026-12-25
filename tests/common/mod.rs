@@ -14,6 +14,22 @@ use tower::ServiceExt;
 pub const TEST_SECRET: &str = "test-secret-with-at-least-32-bytes!!";
 pub const TEST_PASSWORD: &str = "correct-horse";
 
+/// The seed file, for tests that compare responses with what was loaded.
+pub fn seed_json() -> Value {
+    serde_json::from_str(include_str!("../../seed/movies.json")).unwrap()
+}
+
+/// Percent-encodes a query value; request URIs must be ASCII.
+pub fn encode(value: &str) -> String {
+    value
+        .bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' => (byte as char).to_string(),
+            _ => format!("%{byte:02X}"),
+        })
+        .collect()
+}
+
 pub struct TestApp {
     router: Router,
     pub pool: PgPool,
@@ -26,6 +42,11 @@ impl TestApp {
             router: app(state),
             pool,
         }
+    }
+
+    pub async fn seeded(pool: PgPool) -> Self {
+        mymoviereport_api::seed::run(&pool).await.unwrap();
+        Self::new(pool)
     }
 
     /// Signs up with `TEST_PASSWORD` and returns the token.

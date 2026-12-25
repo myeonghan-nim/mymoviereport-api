@@ -1,8 +1,10 @@
 pub mod auth;
 pub mod config;
 pub mod error;
-pub mod json;
+pub mod extract;
 pub mod me;
+pub mod movies;
+pub mod pagination;
 pub mod seed;
 pub mod state;
 
@@ -18,6 +20,7 @@ pub fn app(state: AppState) -> Router {
         .route("/health", get(health))
         .merge(auth::router())
         .merge(me::router())
+        .merge(movies::router())
         .fallback(not_found)
         .with_state(state)
 }

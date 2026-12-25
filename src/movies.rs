@@ -1,0 +1,224 @@
+use axum::extract::State;
+use axum::routing::get;
+use axum::{Json, Router};
+use chrono::NaiveDate;
+use serde::{Deserialize, Serialize};
+use sqlx::PgPool;
+
+use crate::error::AppError;
+use crate::extract::{AppPath, AppQuery};
+use crate::pagination::{self, Page};
+use crate::state::AppState;
+
+const PER_PAGE: i64 = 12;
+
+#[derive(Serialize)]
+pub struct Genre {
+    pub id: i64,
+    pub name: String,
+}
+
+#[derive(Serialize)]
+pub struct Person {
+    pub id: i64,
+    pub name: String,
+}
+
+#[derive(Serialize)]
+pub struct MovieSummary {
+    pub id: i64,
+    pub title_ko: String,
+    pub title_en: String,
+    pub score: f64,
+    pub poster_thumb_url: String,
+    pub release_date: Option<NaiveDate>,
+    pub genre: Genre,
+}
+
+#[derive(Serialize)]
+pub struct MovieDetail {
+    #[serde(flatten)]
+    summary: MovieSummary,
+    overview: String,
+    poster_url: String,
+    certification: String,
+    directors: Vec<Person>,
+    cast: Vec<Person>,
+    post_count: i64,
+    user_score_avg: Option<f64>,
+}
+
+#[derive(Deserialize)]
+struct MovieQuery {
+    q: Option<String>,
+    genre: Option<i64>,
+    min_score: Option<f64>,
+    max_score: Option<f64>,
+    sort: Option<Sort>,
+    page: Option<i64>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Sort {
+    Latest,
+    Score,
+}
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/genres", get(genres))
+        .route("/movies", get(list))
+        .route("/movies/{id}", get(detail))
+}
+
+async fn genres(State(state): State<AppState>) -> Result<Json<Vec<Genre>>, AppError> {
+    let genres = sqlx::query_as!(Genre, "SELECT id, name FROM genres ORDER BY id")
+        .fetch_all(&state.pool)
+        .await?;
+    Ok(Json(genres))
+}
+
+async fn list(
+    State(state): State<AppState>,
+    AppQuery(query): AppQuery<MovieQuery>,
+) -> Result<Json<Page<MovieSummary>>, AppError> {
+    let page = pagination::page_number(query.page)?;
+    let min_score = query.min_score.unwrap_or(0.0);
+    let max_score = query.max_score.unwrap_or(10.0);
+    if min_score > max_score {
+        return Err(AppError::Validation(
+            "최저 평점이 최고 평점보다 큽니다".to_string(),
+        ));
+    }
+    let pattern = contains_pattern(query.q.as_deref().unwrap_or(""));
+    let by_score = matches!(query.sort, Some(Sort::Score));
+
+    let total = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "count!" FROM movies
+           WHERE (title_ko ILIKE $1 OR title_en ILIKE $1)
+             AND ($2::bigint IS NULL OR genre_id = $2)
+             AND score BETWEEN $3 AND $4"#,
+        pattern,
+        query.genre,
+        min_score,
+        max_score
+    )
+    .fetch_one(&state.pool)
+    .await?;
+    // One statement serves both orders: the CASE that does not apply is NULL for every
+    // row and so decides nothing.
+    let ids = sqlx::query_scalar!(
+        "SELECT id FROM movies
+         WHERE (title_ko ILIKE $1 OR title_en ILIKE $1)
+           AND ($2::bigint IS NULL OR genre_id = $2)
+           AND score BETWEEN $3 AND $4
+         ORDER BY CASE WHEN $5::boolean THEN score END DESC,
+                  CASE WHEN NOT $5::boolean THEN release_date END DESC NULLS LAST,
+                  id DESC
+         LIMIT $6 OFFSET $7",
+        pattern,
+        query.genre,
+        min_score,
+        max_score,
+        by_score,
+        PER_PAGE,
+        pagination::offset(page, PER_PAGE)
+    )
+    .fetch_all(&state.pool)
+    .await?;
+
+    let items = summaries_by_ids(&state.pool, &ids).await?;
+    Ok(Json(Page::new(items, page, PER_PAGE, total)))
+}
+
+/// A LIKE pattern that finds `q` anywhere, with LIKE's own special characters escaped.
+/// An empty `q` gives `%%`, which matches every title.
+fn contains_pattern(q: &str) -> String {
+    let escaped = q
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_");
+    format!("%{escaped}%")
+}
+
+/// Summaries in the order of `ids`; ids that match no movie are skipped.
+pub async fn summaries_by_ids(pool: &PgPool, ids: &[i64]) -> Result<Vec<MovieSummary>, AppError> {
+    let rows = sqlx::query!(
+        r#"SELECT m.id, m.title_ko, m.title_en, m.score, m.poster_thumb_url, m.release_date,
+                  g.id AS genre_id, g.name AS genre_name
+           FROM UNNEST($1::bigint[]) WITH ORDINALITY AS wanted(id, position)
+           JOIN movies m ON m.id = wanted.id
+           JOIN genres g ON g.id = m.genre_id
+           ORDER BY wanted.position"#,
+        ids
+    )
+    .fetch_all(pool)
+    .await?;
+    let summaries = rows.into_iter().map(|row| MovieSummary {
+        id: row.id,
+        title_ko: row.title_ko,
+        title_en: row.title_en,
+        score: row.score,
+        poster_thumb_url: row.poster_thumb_url,
+        release_date: row.release_date,
+        genre: Genre {
+            id: row.genre_id,
+            name: row.genre_name,
+        },
+    });
+    Ok(summaries.collect())
+}
+
+async fn detail(
+    State(state): State<AppState>,
+    AppPath(id): AppPath<i64>,
+) -> Result<Json<MovieDetail>, AppError> {
+    let summary = summaries_by_ids(&state.pool, &[id])
+        .await?
+        .pop()
+        .ok_or(AppError::NotFound)?;
+    // Private posts are left out of both numbers, or they would leak that such posts exist.
+    let extra = sqlx::query!(
+        r#"SELECT m.overview, m.poster_url, m.certification,
+                  count(p.id) AS "post_count!", avg(p.score)::float8 AS user_score_avg
+           FROM movies m
+           LEFT JOIN posts p ON p.movie_id = m.id AND p.published
+           WHERE m.id = $1
+           GROUP BY m.id"#,
+        id
+    )
+    .fetch_one(&state.pool)
+    .await?;
+    let credits = sqlx::query!(
+        "SELECT p.id, p.name, c.role FROM movie_credits c
+         JOIN people p ON p.id = c.person_id
+         WHERE c.movie_id = $1
+         ORDER BY p.id",
+        id
+    )
+    .fetch_all(&state.pool)
+    .await?;
+
+    let (mut directors, mut cast) = (Vec::new(), Vec::new());
+    for credit in credits {
+        let person = Person {
+            id: credit.id,
+            name: credit.name,
+        };
+        match credit.role.as_str() {
+            "director" => directors.push(person),
+            _ => cast.push(person),
+        }
+    }
+    Ok(Json(MovieDetail {
+        summary,
+        overview: extra.overview,
+        poster_url: extra.poster_url,
+        certification: extra.certification,
+        directors,
+        cast,
+        post_count: extra.post_count,
+        user_score_avg: extra.user_score_avg,
+    }))
+}

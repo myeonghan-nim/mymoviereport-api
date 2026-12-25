@@ -1,0 +1,66 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.overview, m.poster_url, m.certification,\n                  count(p.id) AS \"post_count!\", avg(p.score)::float8 AS user_score_avg\n           FROM movies m\n           LEFT JOIN posts p ON p.movie_id = m.id AND p.published\n           WHERE m.id = $1\n           GROUP BY m.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "overview",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "movies",
+            "name": "overview"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "poster_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "movies",
+            "name": "poster_url"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "certification",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "movies",
+            "name": "certification"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "post_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "user_score_avg",
+        "type_info": "Float8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "0a12b9403f52b5052a96ce24595623ea8c019a4acd819b1eb62b0d4af7d4d702"
+}

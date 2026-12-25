@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"count!\" FROM movies\n           WHERE (title_ko ILIKE $1 OR title_en ILIKE $1)\n             AND ($2::bigint IS NULL OR genre_id = $2)\n             AND score BETWEEN $3 AND $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "Float8",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "be5a4630688c4b6e41bae7b0391bcfabff19e2617a01b2652e81e976a6c7caea"
+}

@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM movies\n         WHERE (title_ko ILIKE $1 OR title_en ILIKE $1)\n           AND ($2::bigint IS NULL OR genre_id = $2)\n           AND score BETWEEN $3 AND $4\n         ORDER BY CASE WHEN $5::boolean THEN score END DESC,\n                  CASE WHEN NOT $5::boolean THEN release_date END DESC NULLS LAST,\n                  id DESC\n         LIMIT $6 OFFSET $7",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "movies",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "Float8",
+        "Float8",
+        "Bool",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b018b1de0bdabf6c005f8dfeb3b154c3868f7a08f79ec345d97e6da147d8deba"
+}

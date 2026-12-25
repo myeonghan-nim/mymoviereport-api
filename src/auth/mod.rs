@@ -10,7 +10,7 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
 use crate::error::AppError;
-use crate::json::AppJson;
+use crate::extract::AppJson;
 use crate::state::AppState;
 
 #[derive(Deserialize)]
