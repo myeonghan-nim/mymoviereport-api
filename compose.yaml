@@ -16,5 +16,17 @@ services:
       timeout: 3s
       retries: 30
 
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://mymoviereport:${POSTGRES_PASSWORD:-mymoviereport}@db:5432/mymoviereport
+      # Example value for local runs only; anyone who knows it can forge a login token.
+      JWT_SECRET: ${JWT_SECRET:-local-example-secret-change-before-real-use}
+    ports:
+      - "127.0.0.1:8080:8080"
+
 volumes:
   db-data:
