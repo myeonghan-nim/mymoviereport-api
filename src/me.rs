@@ -68,6 +68,7 @@ async fn get_me(
 /// 비밀번호를 바꿉니다
 ///
 /// 이미 받은 토큰은 만료될 때까지 그대로 쓸 수 있습니다.
+/// 현재 비밀번호를 15분 안에 5번 틀리면 429입니다. 로그인 횟수와는 따로 셉니다.
 #[utoipa::path(
     put, path = "/me/password", tag = "me", request_body = ChangePasswordRequest,
     security(("bearer" = [])),
@@ -84,8 +85,8 @@ async fn change_password(
     user: AuthUser,
     AppJson(body): AppJson<ChangePasswordRequest>,
 ) -> Result<StatusCode, AppError> {
-    // Shares the login counter, so a stolen token does not allow unlimited guesses.
-    state.login_limiter.check(&user.username)?;
+    // A stolen token must not allow unlimited guesses.
+    state.password_limiter.check(&user.username)?;
     let current_hash =
         sqlx::query_scalar!("SELECT password_hash FROM users WHERE id = $1", user.id)
             .fetch_one(&state.pool)
@@ -105,7 +106,7 @@ async fn change_password(
     )
     .execute(&state.pool)
     .await?;
-    state.login_limiter.reset(&user.username);
+    state.password_limiter.reset(&user.username);
     Ok(StatusCode::NO_CONTENT)
 }
 

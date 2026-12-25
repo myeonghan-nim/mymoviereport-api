@@ -7,7 +7,7 @@ use crate::error::AppError;
 const MAX_ATTEMPTS: usize = 5;
 const WINDOW: Duration = Duration::from_secs(15 * 60);
 
-/// Counts login attempts per username in memory.
+/// Counts attempts per username in memory.
 ///
 /// shortcut: the counts live in this process, so they reset on restart and are not
 /// shared between servers; move them to the database or Redis before running more than one.

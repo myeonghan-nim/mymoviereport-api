@@ -145,3 +145,15 @@ async fn change_password_guesses_are_limited(pool: PgPool) {
 
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
 }
+
+/// Whoever holds a stolen token must not be able to lock the owner out of logging in.
+#[sqlx::test(migrations = "./migrations")]
+async fn change_password_guesses_do_not_block_login(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let token = app.signup("alice").await;
+    for _ in 0..5 {
+        change_password(&app, &token, "wrong-password", NEW_PASSWORD).await;
+    }
+
+    assert_eq!(login(&app, TEST_PASSWORD).await, StatusCode::OK);
+}
