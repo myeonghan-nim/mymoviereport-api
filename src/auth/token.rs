@@ -52,3 +52,22 @@ impl Jwt {
         Some((claims.sub.parse().ok()?, claims.ver))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn token_expires_seven_days_after_issue() {
+        let jwt = Jwt::new("a-secret-of-at-least-32-bytes-long!!");
+        let before = Utc::now().timestamp();
+
+        let token = jwt.issue(1, 0);
+
+        let claims = decode::<Claims>(&token, &jwt.decoding, &Validation::default())
+            .unwrap()
+            .claims;
+        let week = 7 * 24 * 60 * 60;
+        assert!((week..=week + 5).contains(&(claims.exp - before)));
+    }
+}

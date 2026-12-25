@@ -20,7 +20,10 @@ impl LoginLimiter {
     /// Counts this attempt, or refuses it when the username already used up the window.
     /// Counting here and not after the password check keeps parallel guesses within the limit.
     pub fn check(&self, username: &str) -> Result<(), AppError> {
-        let now = Instant::now();
+        self.check_at(username, Instant::now())
+    }
+
+    fn check_at(&self, username: &str, now: Instant) -> Result<(), AppError> {
         let mut attempts = self.attempts.lock().expect("limiter lock");
         // Dropping stale entries on every call is what keeps the map from growing forever.
         attempts.retain(|_, times| {
@@ -37,5 +40,27 @@ impl LoginLimiter {
 
     pub fn reset(&self, username: &str) {
         self.attempts.lock().expect("limiter lock").remove(username);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn attempts_stop_counting_after_fifteen_minutes() {
+        let limiter = LoginLimiter::default();
+        let start = Instant::now();
+        for _ in 0..5 {
+            assert!(limiter.check_at("alice", start).is_ok());
+        }
+        let last_second = start + Duration::from_secs(15 * 60 - 1);
+
+        assert!(limiter.check_at("alice", last_second).is_err());
+        assert!(
+            limiter
+                .check_at("alice", start + Duration::from_secs(15 * 60))
+                .is_ok()
+        );
     }
 }
