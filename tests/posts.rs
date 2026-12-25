@@ -238,3 +238,30 @@ async fn movie_posts_missing_movie_is_404(pool: PgPool) {
 
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
+
+/// Two writers that introduce the same new tags in opposite order used to deadlock.
+#[sqlx::test(migrations = "./migrations")]
+async fn concurrent_posts_with_the_same_new_hashtags_all_succeed(pool: PgPool) {
+    let app = std::sync::Arc::new(TestApp::seeded(pool).await);
+    let token = app.signup("alice").await;
+
+    for round in 0..30 {
+        let tags: Vec<String> = (0..5).map(|n| format!("#r{round}t{n}")).collect();
+        let forward = tags.join(" ");
+        let backward = tags.iter().rev().cloned().collect::<Vec<_>>().join(" ");
+        let requests: Vec<_> = [forward, backward]
+            .into_iter()
+            .map(|content| {
+                let (app, token) = (app.clone(), token.clone());
+                let body = with(post_body(), "content", json!(content));
+                tokio::spawn(async move { app.post_json_as(&token, "/posts", body).await })
+            })
+            .collect();
+
+        for request in requests {
+            let (status, body) = request.await.unwrap();
+            assert_eq!(status, StatusCode::CREATED, "round {round}: {body}");
+            assert_eq!(body["hashtags"].as_array().unwrap().len(), 5);
+        }
+    }
+}

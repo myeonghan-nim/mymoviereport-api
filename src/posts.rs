@@ -251,7 +251,11 @@ async fn save_hashtags(
         .execute(&mut **tx)
         .await?;
     sqlx::query!(
-        "INSERT INTO hashtags (tag) SELECT * FROM UNNEST($1::text[]) ON CONFLICT (tag) DO NOTHING",
+        // Sorted, because two posts that add the same new tags in different order would
+        // each wait for the other's uncommitted row and deadlock.
+        "INSERT INTO hashtags (tag)
+         SELECT tag FROM UNNEST($1::text[]) AS written(tag) ORDER BY tag
+         ON CONFLICT (tag) DO NOTHING",
         &tags
     )
     .execute(&mut **tx)

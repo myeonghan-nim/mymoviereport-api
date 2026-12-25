@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO hashtags (tag)\n         SELECT tag FROM UNNEST($1::text[]) AS written(tag) ORDER BY tag\n         ON CONFLICT (tag) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e0ae1259165c74b7e1d9f590376d284fa95357d52519e83693eb07897951086e"
+}
