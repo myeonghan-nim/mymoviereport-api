@@ -8,19 +8,23 @@ use axum::http::StatusCode;
 use axum::routing::post;
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
 
-use crate::error::AppError;
+use crate::error::{AppError, ErrorResponse};
 use crate::extract::AppJson;
 use crate::state::AppState;
 
-#[derive(Deserialize)]
-struct Credentials {
+#[derive(Deserialize, ToSchema)]
+pub struct Credentials {
+    /// 영문 소문자, 숫자, 밑줄로 3자에서 20자
     username: String,
+    /// 8자에서 128자
     password: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub struct TokenResponse {
+    /// 7일 동안 유효한 접근 토큰. `Authorization: Bearer <token>`으로 보냅니다.
     token: String,
 }
 
@@ -47,6 +51,16 @@ pub(crate) fn validate_password(password: &str) -> Result<(), AppError> {
     }
 }
 
+/// 가입하고 토큰을 받습니다
+#[utoipa::path(
+    post, path = "/auth/signup", tag = "auth", request_body = Credentials,
+    responses(
+        (status = 201, description = "가입됨", body = TokenResponse),
+        (status = 400, description = "본문이 JSON이 아니거나 형식이 틀림", body = ErrorResponse),
+        (status = 409, description = "이미 있는 아이디", body = ErrorResponse),
+        (status = 422, description = "입력 검증 실패", body = ErrorResponse),
+    )
+)]
 async fn signup(
     State(state): State<AppState>,
     AppJson(body): AppJson<Credentials>,
@@ -78,6 +92,19 @@ async fn signup(
     Ok((StatusCode::CREATED, Json(TokenResponse { token })))
 }
 
+/// 로그인하고 토큰을 받습니다
+///
+/// 없는 아이디와 틀린 비밀번호는 같은 401로 답합니다.
+/// 한 아이디로 15분 안에 5번 틀리면 429입니다.
+#[utoipa::path(
+    post, path = "/auth/login", tag = "auth", request_body = Credentials,
+    responses(
+        (status = 200, description = "로그인됨", body = TokenResponse),
+        (status = 400, description = "본문이 JSON이 아니거나 형식이 틀림", body = ErrorResponse),
+        (status = 401, description = "로그인이 필요함", body = ErrorResponse),
+        (status = 429, description = "로그인 시도가 너무 많음", body = ErrorResponse),
+    )
+)]
 async fn login(
     State(state): State<AppState>,
     AppJson(body): AppJson<Credentials>,

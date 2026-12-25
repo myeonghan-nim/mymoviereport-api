@@ -95,10 +95,24 @@ impl TestApp {
         self.send(builder.body(body).unwrap()).await
     }
 
-    pub async fn send(&self, request: Request<Body>) -> (StatusCode, Value) {
+    /// For the one route that does not answer in JSON.
+    pub async fn get_text(&self, path: &str) -> (StatusCode, String) {
+        let request = Request::get(path).body(Body::empty()).unwrap();
+        let (status, bytes) = self.send_raw(request).await;
+        (status, String::from_utf8(bytes.to_vec()).unwrap())
+    }
+
+    async fn send_raw(&self, request: Request<Body>) -> (StatusCode, axum::body::Bytes) {
         let response = self.router.clone().oneshot(request).await.unwrap();
         let status = response.status();
-        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        (
+            status,
+            response.into_body().collect().await.unwrap().to_bytes(),
+        )
+    }
+
+    pub async fn send(&self, request: Request<Body>) -> (StatusCode, Value) {
+        let (status, bytes) = self.send_raw(request).await;
         let json = if bytes.is_empty() {
             Value::Null
         } else {

@@ -4,45 +4,57 @@ use axum::routing::{get, put};
 use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
 
 use crate::auth::extract::AuthUser;
 use crate::auth::{password, validate_password};
-use crate::error::AppError;
+use crate::error::{AppError, ErrorResponse};
 use crate::extract::{AppJson, AppQuery};
 use crate::movies::{self, Genre, MovieSummary};
 use crate::pagination::{self, Page, PageQuery};
 use crate::posts::{self, PostFilter, PostResponse};
 use crate::state::AppState;
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub struct MeResponse {
     id: i64,
     username: String,
     created_at: DateTime<Utc>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub struct GenreStat {
     genre: Genre,
     count: i64,
 }
 
-#[derive(Deserialize)]
-struct ChangePassword {
+#[derive(Deserialize, ToSchema)]
+pub struct ChangePasswordRequest {
     current_password: String,
+    /// 8자에서 128자
     new_password: String,
 }
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/me", get(me).delete(withdraw))
+        .route("/me", get(get_me).delete(delete_me))
         .route("/me/password", put(change_password))
-        .route("/me/posts", get(my_posts))
-        .route("/me/recommendations", get(recommendations))
-        .route("/me/genre-stats", get(genre_stats))
+        .route("/me/posts", get(list_my_posts))
+        .route("/me/recommendations", get(list_recommendations))
+        .route("/me/genre-stats", get(list_genre_stats))
 }
 
-async fn me(State(state): State<AppState>, user: AuthUser) -> Result<Json<MeResponse>, AppError> {
+/// 내 정보
+#[utoipa::path(
+    get, path = "/me", tag = "me",
+    security(("bearer" = [])),
+    responses((status = 200, description = "내 정보", body = MeResponse),
+        (status = 401, description = "로그인이 필요함", body = ErrorResponse),)
+)]
+async fn get_me(
+    State(state): State<AppState>,
+    user: AuthUser,
+) -> Result<Json<MeResponse>, AppError> {
     let me = sqlx::query_as!(
         MeResponse,
         "SELECT id, username, created_at FROM users WHERE id = $1",
@@ -53,10 +65,23 @@ async fn me(State(state): State<AppState>, user: AuthUser) -> Result<Json<MeResp
     Ok(Json(me))
 }
 
+/// 비밀번호를 바꿉니다
+///
+/// 이미 받은 토큰은 만료될 때까지 그대로 쓸 수 있습니다.
+#[utoipa::path(
+    put, path = "/me/password", tag = "me", request_body = ChangePasswordRequest,
+    security(("bearer" = [])),
+    responses(
+        (status = 204, description = "바뀜"),
+        (status = 400, description = "본문이 JSON이 아니거나 형식이 틀림", body = ErrorResponse),
+        (status = 401, description = "로그인이 필요함", body = ErrorResponse),
+        (status = 422, description = "입력 검증 실패", body = ErrorResponse),
+    )
+)]
 async fn change_password(
     State(state): State<AppState>,
     user: AuthUser,
-    AppJson(body): AppJson<ChangePassword>,
+    AppJson(body): AppJson<ChangePasswordRequest>,
 ) -> Result<StatusCode, AppError> {
     let current_hash =
         sqlx::query_scalar!("SELECT password_hash FROM users WHERE id = $1", user.id)
@@ -80,15 +105,32 @@ async fn change_password(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// The user's posts go with the account; the foreign key cascades.
-async fn withdraw(State(state): State<AppState>, user: AuthUser) -> Result<StatusCode, AppError> {
+/// 탈퇴합니다. 내 포스트도 함께 지워집니다
+#[utoipa::path(
+    delete, path = "/me", tag = "me",
+    security(("bearer" = [])),
+    responses((status = 204, description = "탈퇴됨"),
+        (status = 401, description = "로그인이 필요함", body = ErrorResponse),)
+)]
+// The user's posts go with the account; the foreign key cascades.
+async fn delete_me(State(state): State<AppState>, user: AuthUser) -> Result<StatusCode, AppError> {
     sqlx::query!("DELETE FROM users WHERE id = $1", user.id)
         .execute(&state.pool)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn my_posts(
+/// 내 포스트. 비공개도 들어 있습니다
+#[utoipa::path(
+    get, path = "/me/posts", tag = "me", params(PageQuery),
+    security(("bearer" = [])),
+    responses(
+        (status = 200, description = "최신순, 한 쪽 24건", body = Page<PostResponse>),
+        (status = 401, description = "로그인이 필요함", body = ErrorResponse),
+        (status = 422, description = "입력 검증 실패", body = ErrorResponse),
+    )
+)]
+async fn list_my_posts(
     State(state): State<AppState>,
     user: AuthUser,
     AppQuery(query): AppQuery<PageQuery>,
@@ -101,9 +143,19 @@ async fn my_posts(
 
 const RECOMMENDATIONS: i64 = 12;
 
-/// The formula of the 2019 original: add up the scores the user gave per genre, take
-/// the genre with the largest sum, and offer its best movies the user has not posted on.
-async fn recommendations(
+/// 추천 영화
+///
+/// 내가 쓴 포스트의 점수를 장르별로 더해 합이 가장 큰 장르를 고르고,
+/// 그 장르에서 내가 포스트를 쓰지 않은 영화를 평점순으로 최대 12편 줍니다.
+/// 포스트가 없으면 빈 배열입니다.
+#[utoipa::path(
+    get, path = "/me/recommendations", tag = "me",
+    security(("bearer" = [])),
+    responses((status = 200, description = "최대 12편", body = Vec<MovieSummary>),
+        (status = 401, description = "로그인이 필요함", body = ErrorResponse),)
+)]
+// The formula is the one the 2019 original used.
+async fn list_recommendations(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> Result<Json<Vec<MovieSummary>>, AppError> {
@@ -128,7 +180,14 @@ async fn recommendations(
     Ok(Json(movies::summaries_by_ids(&state.pool, &ids).await?))
 }
 
-async fn genre_stats(
+/// 내가 쓴 포스트의 장르별 건수
+#[utoipa::path(
+    get, path = "/me/genre-stats", tag = "me",
+    security(("bearer" = [])),
+    responses((status = 200, description = "많은 순", body = Vec<GenreStat>),
+        (status = 401, description = "로그인이 필요함", body = ErrorResponse),)
+)]
+async fn list_genre_stats(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> Result<Json<Vec<GenreStat>>, AppError> {

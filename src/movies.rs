@@ -4,38 +4,41 @@ use axum::{Json, Router};
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
+use utoipa::{IntoParams, ToSchema};
 
-use crate::error::AppError;
+use crate::error::{AppError, ErrorResponse};
 use crate::extract::{AppPath, AppQuery};
 use crate::pagination::{self, Page};
 use crate::state::AppState;
 
 const PER_PAGE: i64 = 12;
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub struct Genre {
     pub id: i64,
     pub name: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub struct Person {
     pub id: i64,
     pub name: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub struct MovieSummary {
     pub id: i64,
     pub title_ko: String,
     pub title_en: String,
+    /// 2019년 수집 당시의 관람객 평점. 0은 평점이 없다는 뜻입니다.
     pub score: f64,
     pub poster_thumb_url: String,
+    /// 개봉일을 모르면 null
     pub release_date: Option<NaiveDate>,
     pub genre: Genre,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub struct MovieDetail {
     #[serde(flatten)]
     summary: MovieSummary,
@@ -44,43 +47,66 @@ pub struct MovieDetail {
     certification: String,
     directors: Vec<Person>,
     cast: Vec<Person>,
+    /// 공개 포스트 수
     post_count: i64,
+    /// 공개 포스트 점수의 평균. 포스트가 없으면 null
     user_score_avg: Option<f64>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
 struct MovieQuery {
+    /// 한글 제목이나 영문 제목에 들어 있는 글자. 대소문자를 가리지 않습니다.
     q: Option<String>,
+    /// 장르 번호
     genre: Option<i64>,
+    /// 최저 평점. 기본값 0
     min_score: Option<f64>,
+    /// 최고 평점. 기본값 10
     max_score: Option<f64>,
-    sort: Option<Sort>,
+    /// `latest`는 개봉일이 늦은 순, `score`는 평점이 높은 순. 기본값 `latest`
+    #[param(inline)]
+    sort: Option<MovieSort>,
+    /// 쪽 번호. 1부터 시작하고 기본값은 1입니다.
     page: Option<i64>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 #[serde(rename_all = "lowercase")]
-enum Sort {
+pub enum MovieSort {
     Latest,
     Score,
 }
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/genres", get(genres))
-        .route("/movies", get(list))
-        .route("/movies/hot", get(hot))
-        .route("/movies/{id}", get(detail))
+        .route("/genres", get(list_genres))
+        .route("/movies", get(list_movies))
+        .route("/movies/hot", get(list_hot_movies))
+        .route("/movies/{id}", get(get_movie))
 }
 
-async fn genres(State(state): State<AppState>) -> Result<Json<Vec<Genre>>, AppError> {
+/// 장르 목록
+#[utoipa::path(
+    get, path = "/genres", tag = "movies",
+    responses((status = 200, description = "번호순", body = Vec<Genre>))
+)]
+async fn list_genres(State(state): State<AppState>) -> Result<Json<Vec<Genre>>, AppError> {
     let genres = sqlx::query_as!(Genre, "SELECT id, name FROM genres ORDER BY id")
         .fetch_all(&state.pool)
         .await?;
     Ok(Json(genres))
 }
 
-async fn list(
+/// 영화 목록
+#[utoipa::path(
+    get, path = "/movies", tag = "movies", params(MovieQuery),
+    responses(
+        (status = 200, description = "한 쪽 12편", body = Page<MovieSummary>),
+        (status = 422, description = "입력 검증 실패", body = ErrorResponse),
+    )
+)]
+async fn list_movies(
     State(state): State<AppState>,
     AppQuery(query): AppQuery<MovieQuery>,
 ) -> Result<Json<Page<MovieSummary>>, AppError> {
@@ -93,7 +119,7 @@ async fn list(
         ));
     }
     let pattern = contains_pattern(query.q.as_deref().unwrap_or(""));
-    let by_score = matches!(query.sort, Some(Sort::Score));
+    let by_score = matches!(query.sort, Some(MovieSort::Score));
 
     let total = sqlx::query_scalar!(
         r#"SELECT count(*) AS "count!" FROM movies
@@ -133,9 +159,17 @@ async fn list(
     Ok(Json(Page::new(items, page, PER_PAGE, total)))
 }
 
-/// The movies with the most public posts in the last 7 days. The list is always full:
-/// when fewer movies have recent posts, the best-scored of the rest fill it up.
-async fn hot(State(state): State<AppState>) -> Result<Json<Vec<MovieSummary>>, AppError> {
+/// 인기 영화 12편
+///
+/// 최근 7일 동안 공개 포스트가 많이 달린 순입니다.
+/// 12편에 모자라면 나머지 영화를 평점순으로 채웁니다.
+#[utoipa::path(
+    get, path = "/movies/hot", tag = "movies",
+    responses((status = 200, description = "항상 12편", body = Vec<MovieSummary>))
+)]
+async fn list_hot_movies(
+    State(state): State<AppState>,
+) -> Result<Json<Vec<MovieSummary>>, AppError> {
     let ids = sqlx::query_scalar!(
         "WITH recent AS (
            SELECT movie_id, count(*) AS posts FROM posts
@@ -193,7 +227,15 @@ pub async fn summaries_by_ids(pool: &PgPool, ids: &[i64]) -> Result<Vec<MovieSum
     Ok(summaries.collect())
 }
 
-async fn detail(
+/// 영화 상세
+#[utoipa::path(
+    get, path = "/movies/{id}", tag = "movies", params(("id" = i64, Path, description = "영화 번호")),
+    responses(
+        (status = 200, description = "영화", body = MovieDetail),
+        (status = 404, description = "없는 대상", body = ErrorResponse),
+    )
+)]
+async fn get_movie(
     State(state): State<AppState>,
     AppPath(id): AppPath<i64>,
 ) -> Result<Json<MovieDetail>, AppError> {

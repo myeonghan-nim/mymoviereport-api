@@ -1,4 +1,6 @@
 use anyhow::Context;
+use std::path::PathBuf;
+
 use clap::{Parser, Subcommand};
 use mymoviereport_api::app;
 use mymoviereport_api::config::Config;
@@ -20,6 +22,11 @@ enum Command {
     Serve,
     /// 영화 데이터를 DB에 넣습니다. 여러 번 실행해도 결과가 같습니다
     Seed,
+    /// API 문서(OpenAPI)를 파일로 씁니다
+    Openapi {
+        #[arg(long, default_value = "openapi.json")]
+        out: PathBuf,
+    },
 }
 
 #[tokio::main]
@@ -30,6 +37,8 @@ async fn main() -> anyhow::Result<()> {
     match cli.command {
         Command::Serve => serve().await,
         Command::Seed => seed().await,
+        Command::Openapi { out } => std::fs::write(&out, mymoviereport_api::openapi::pretty_json())
+            .with_context(|| format!("{}에 쓸 수 없습니다", out.display())),
     }
 }
 

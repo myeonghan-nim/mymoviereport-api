@@ -1,8 +1,24 @@
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use serde_json::json;
+use serde::Serialize;
 use thiserror::Error;
+use utoipa::ToSchema;
+
+/// The body of every error response.
+#[derive(Serialize, ToSchema)]
+pub struct ErrorResponse {
+    error: ErrorDetail,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct ErrorDetail {
+    /// 기계가 읽는 분류. 상태 코드와 일대일로 대응합니다.
+    #[schema(example = "not_found")]
+    code: &'static str,
+    /// 사람이 읽는 한국어 설명
+    message: String,
+}
 
 #[derive(Debug, Error)]
 pub enum AppError {
@@ -46,8 +62,11 @@ impl IntoResponse for AppError {
             tracing::error!(error = ?source, "internal error");
         }
         let (status, code) = self.status_and_code();
-        let body = json!({ "error": { "code": code, "message": self.to_string() } });
-        (status, Json(body)).into_response()
+        let error = ErrorDetail {
+            code,
+            message: self.to_string(),
+        };
+        (status, Json(ErrorResponse { error })).into_response()
     }
 }
 
