@@ -59,10 +59,11 @@ docker compose run --rm api seed
 | POST `/auth/signup`, POST `/auth/login` | 누구나 | 토큰 발급 |
 | GET `/me`, PUT `/me/password`, DELETE `/me` | 로그인 | 내 정보, 비밀번호 변경, 탈퇴 |
 | GET `/me/posts` | 로그인 | 내 포스트. 비공개 포함 |
-| GET `/me/recommendations`, GET `/me/genre-stats` | 로그인 | 추천 영화 12편, 내 포스트의 장르별 건수 |
+| GET `/me/recommendations`, GET `/me/genre-stats` | 로그인 | 추천 영화 최대 12편, 내 포스트의 장르별 건수 |
 | GET `/genres`, GET `/movies`, GET `/movies/{id}` | 누구나 | 장르, 영화 목록(검색·장르·평점 범위·정렬), 상세 |
 | GET `/movies/hot` | 누구나 | 최근 7일 동안 공개 포스트가 많은 12편 |
-| GET `/movies/{id}/posts`, GET `/posts`, GET `/posts/{id}` | 누구나 | 공개 포스트. 내 비공개 포스트는 로그인하면 보입니다. |
+| GET `/posts` | 누구나 | 공개 포스트 최신순 |
+| GET `/movies/{id}/posts`, GET `/posts/{id}` | 누구나 | 공개 포스트. 로그인하면 내 비공개 포스트도 보입니다. |
 | POST `/posts`, PUT `/posts/{id}`, DELETE `/posts/{id}` | 로그인 | 작성, 내 포스트 수정과 삭제 |
 | GET `/users/ranks` | 누구나 | 공개 포스트 수 상위 10명 |
 | GET `/health` | 누구나 | 상태 확인 |
@@ -78,6 +79,14 @@ cp .env.example .env
 cargo install sqlx-cli --version 0.9.1 --no-default-features --features rustls,postgres
 cargo sqlx migrate run
 cargo test
+```
+
+서버는 `.env`를 읽지 않고 환경 변수만 봅니다.
+Docker 없이 띄우려면 `.env`의 값을 셸에 올린 뒤 실행합니다.
+
+```sh
+set -a && . ./.env && set +a
+cargo run -- serve
 ```
 
 변경은 아래 넷이 모두 통과해야 끝납니다.
@@ -112,7 +121,8 @@ Rust가 처음이라면 이 순서로 읽으면 앞 파일에서 본 것이 뒤 
 
 ## 알아 둘 점
 
-- 로그인 실패 제한(한 아이디에 15분 동안 5번)은 서버 메모리에 셉니다. 서버를 여러 대 띄우면 맞지 않습니다.
+- 로그인은 한 아이디에 15분 동안 5번까지 시도할 수 있고 성공하면 횟수가 지워집니다. 시도를 비밀번호 확인 전에 세므로 같은 아이디로 동시에 여러 번 로그인하면 맞는 비밀번호여도 일부가 429를 받습니다.
+- 이 횟수는 서버 메모리에 셉니다. 서버를 여러 대 띄우면 맞지 않습니다.
 - 토큰은 유효 기간 7일의 접근 토큰 하나뿐입니다. 비밀번호를 바꿔도 이미 받은 토큰은 만료될 때까지 쓸 수 있습니다.
 - 영화 데이터를 새로 받아 오는 기능은 없습니다.
 
@@ -132,4 +142,5 @@ Rust가 처음이라면 이 순서로 읽으면 앞 파일에서 본 것이 뒤 
 
 ## 라이선스
 
-[MIT](LICENSE)
+코드는 [MIT](LICENSE)입니다.
+`seed/movies.json`에 든 줄거리, 평점, 포스터 주소는 위에 적은 출처의 것이고 이 라이선스의 대상이 아닙니다.
