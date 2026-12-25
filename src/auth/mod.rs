@@ -1,0 +1,106 @@
+pub mod extract;
+pub mod password;
+pub mod token;
+
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::routing::post;
+use axum::{Json, Router};
+use serde::{Deserialize, Serialize};
+
+use crate::error::AppError;
+use crate::json::AppJson;
+use crate::state::AppState;
+
+#[derive(Deserialize)]
+struct Credentials {
+    username: String,
+    password: String,
+}
+
+#[derive(Serialize)]
+pub struct TokenResponse {
+    token: String,
+}
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/auth/signup", post(signup))
+        .route("/auth/login", post(login))
+}
+
+fn is_valid_username(username: &str) -> bool {
+    (3..=20).contains(&username.len())
+        && username
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+}
+
+pub(crate) fn validate_password(password: &str) -> Result<(), AppError> {
+    if (8..=128).contains(&password.chars().count()) {
+        Ok(())
+    } else {
+        Err(AppError::Validation(
+            "비밀번호는 8자에서 128자까지입니다".to_string(),
+        ))
+    }
+}
+
+async fn signup(
+    State(state): State<AppState>,
+    AppJson(body): AppJson<Credentials>,
+) -> Result<(StatusCode, Json<TokenResponse>), AppError> {
+    if !is_valid_username(&body.username) {
+        return Err(AppError::Validation(
+            "아이디는 영문 소문자, 숫자, 밑줄로 3자에서 20자까지입니다".to_string(),
+        ));
+    }
+    validate_password(&body.password)?;
+
+    let hash = password::hash(&body.password).await?;
+    let id = sqlx::query_scalar!(
+        "INSERT INTO users (username, password_hash) VALUES ($1, $2) RETURNING id",
+        body.username,
+        hash
+    )
+    .fetch_one(&state.pool)
+    .await
+    .map_err(|error| match error.as_database_error() {
+        // Two signups can pass any earlier check at once; only the unique index decides.
+        Some(db) if db.is_unique_violation() => {
+            AppError::Conflict("이미 있는 아이디입니다".to_string())
+        }
+        _ => error.into(),
+    })?;
+
+    let token = state.jwt.issue(id);
+    Ok((StatusCode::CREATED, Json(TokenResponse { token })))
+}
+
+async fn login(
+    State(state): State<AppState>,
+    AppJson(body): AppJson<Credentials>,
+) -> Result<Json<TokenResponse>, AppError> {
+    // No account can have such a name.
+    if !is_valid_username(&body.username) {
+        return Err(AppError::Unauthorized);
+    }
+
+    let user = sqlx::query!(
+        "SELECT id, password_hash FROM users WHERE username = $1",
+        body.username
+    )
+    .fetch_optional(&state.pool)
+    .await?;
+    let (id, hash) = match user {
+        Some(user) => (Some(user.id), Some(user.password_hash)),
+        None => (None, None),
+    };
+    let id = match (password::verify(&body.password, hash).await?, id) {
+        (true, Some(id)) => id,
+        _ => return Err(AppError::Unauthorized),
+    };
+
+    let token = state.jwt.issue(id);
+    Ok(Json(TokenResponse { token }))
+}

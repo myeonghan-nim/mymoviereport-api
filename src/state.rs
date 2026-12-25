@@ -1,16 +1,18 @@
 use sqlx::PgPool;
 
+use crate::auth::token::Jwt;
+
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
-    pub jwt_secret: String,
+    pub jwt: Jwt,
 }
 
 impl AppState {
     pub fn new(pool: PgPool, jwt_secret: &str) -> Self {
         Self {
             pool,
-            jwt_secret: jwt_secret.to_string(),
+            jwt: Jwt::new(jwt_secret),
         }
     }
 }

@@ -1,5 +1,8 @@
+pub mod auth;
 pub mod config;
 pub mod error;
+pub mod json;
+pub mod me;
 pub mod seed;
 pub mod state;
 
@@ -13,6 +16,8 @@ use crate::state::AppState;
 pub fn app(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health))
+        .merge(auth::router())
+        .merge(me::router())
         .fallback(not_found)
         .with_state(state)
 }

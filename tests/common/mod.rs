@@ -12,6 +12,7 @@ use sqlx::PgPool;
 use tower::ServiceExt;
 
 pub const TEST_SECRET: &str = "test-secret-with-at-least-32-bytes!!";
+pub const TEST_PASSWORD: &str = "correct-horse";
 
 pub struct TestApp {
     router: Router,
@@ -25,6 +26,14 @@ impl TestApp {
             router: app(state),
             pool,
         }
+    }
+
+    /// Signs up with `TEST_PASSWORD` and returns the token.
+    pub async fn signup(&self, username: &str) -> String {
+        let body = serde_json::json!({ "username": username, "password": TEST_PASSWORD });
+        let (status, body) = self.post_json("/auth/signup", body).await;
+        assert_eq!(status, StatusCode::CREATED, "signup failed: {body}");
+        body["token"].as_str().unwrap().to_string()
     }
 
     pub async fn request(
