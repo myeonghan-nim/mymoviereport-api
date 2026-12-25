@@ -31,6 +31,7 @@ pub fn app(state: AppState) -> Router {
         .merge(posts::router())
         .merge(users::router())
         .fallback(not_found)
+        .method_not_allowed_fallback(method_not_allowed)
         .with_state(state)
 }
 
@@ -55,4 +56,8 @@ async fn openapi_json() -> Json<utoipa::openapi::OpenApi> {
 
 async fn not_found() -> AppError {
     AppError::NotFound
+}
+
+async fn method_not_allowed() -> AppError {
+    AppError::MethodNotAllowed
 }
