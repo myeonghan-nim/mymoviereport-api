@@ -1,5 +1,6 @@
 pub mod config;
 pub mod error;
+pub mod seed;
 pub mod state;
 
 use axum::routing::get;

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO people (id, name) SELECT * FROM UNNEST($1::bigint[], $2::text[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6d5b9adfdcf51dbc53ae06fa4274d60e09cb8a475ab4ea03ddd3f39d30f1fc13"
+}

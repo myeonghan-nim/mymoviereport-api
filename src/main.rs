@@ -18,6 +18,8 @@ struct Cli {
 enum Command {
     /// API 서버를 실행합니다
     Serve,
+    /// 영화 데이터를 DB에 넣습니다. 여러 번 실행해도 결과가 같습니다
+    Seed,
 }
 
 #[tokio::main]
@@ -27,6 +29,7 @@ async fn main() -> anyhow::Result<()> {
 
     match cli.command {
         Command::Serve => serve().await,
+        Command::Seed => seed().await,
     }
 }
 
@@ -42,6 +45,19 @@ async fn serve() -> anyhow::Result<()> {
     axum::serve(listener, app(state))
         .with_graceful_shutdown(shutdown_signal())
         .await?;
+    Ok(())
+}
+
+async fn seed() -> anyhow::Result<()> {
+    let config = Config::from_env()?;
+    let pool = connect(&config.database_url).await?;
+    let report = mymoviereport_api::seed::run(&pool)
+        .await
+        .map_err(|error| anyhow::anyhow!("시드를 넣을 수 없습니다: {error:?}"))?;
+    println!(
+        "장르 {}개, 사람 {}명, 영화 {}편을 넣었습니다",
+        report.genres, report.people, report.movies
+    );
     Ok(())
 }
 

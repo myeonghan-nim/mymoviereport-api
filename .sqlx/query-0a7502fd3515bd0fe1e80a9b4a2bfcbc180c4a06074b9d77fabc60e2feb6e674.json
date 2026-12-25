@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO movies (id, title_ko, title_en, overview, score, poster_url,\n                                 poster_thumb_url, release_date, certification, genre_id)\n             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)\n             ON CONFLICT (id) DO UPDATE SET\n               title_ko = EXCLUDED.title_ko, title_en = EXCLUDED.title_en,\n               overview = EXCLUDED.overview, score = EXCLUDED.score,\n               poster_url = EXCLUDED.poster_url, poster_thumb_url = EXCLUDED.poster_thumb_url,\n               release_date = EXCLUDED.release_date, certification = EXCLUDED.certification,\n               genre_id = EXCLUDED.genre_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Text",
+        "Text",
+        "Float8",
+        "Text",
+        "Text",
+        "Date",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0a7502fd3515bd0fe1e80a9b4a2bfcbc180c4a06074b9d77fabc60e2feb6e674"
+}

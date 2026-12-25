@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO genres (id, name) SELECT * FROM UNNEST($1::bigint[], $2::text[])\n         ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bcb1f66e0463ed18a8a33edd55ad4825821754cc1c2c5ff10b7e4f6333fdebac"
+}

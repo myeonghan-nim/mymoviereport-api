@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO movie_credits (movie_id, person_id, role)\n         SELECT * FROM UNNEST($1::bigint[], $2::bigint[], $3::text[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int8Array",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bd5a08d2e70a63eb8506a49651712645671858a61b1dc2aaafbb98f789d71726"
+}
