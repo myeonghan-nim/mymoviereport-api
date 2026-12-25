@@ -331,6 +331,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "현재 비밀번호를 너무 많이 틀림",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [

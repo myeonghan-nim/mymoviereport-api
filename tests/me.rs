@@ -130,3 +130,18 @@ async fn me_posts_includes_private(pool: PgPool) {
     assert_eq!(body["items"][0]["id"], private["id"]);
     assert_eq!(body["items"][1]["id"], public["id"]);
 }
+
+/// A stolen token must not allow unlimited guesses at the current password.
+#[sqlx::test(migrations = "./migrations")]
+async fn change_password_guesses_are_limited(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let token = app.signup("alice").await;
+    for _ in 0..5 {
+        let (status, _) = change_password(&app, &token, "wrong-password", NEW_PASSWORD).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    let (status, _) = change_password(&app, &token, TEST_PASSWORD, NEW_PASSWORD).await;
+
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+}

@@ -73,6 +73,7 @@ async fn get_me(
     security(("bearer" = [])),
     responses(
         (status = 204, description = "바뀜"),
+        (status = 429, description = "현재 비밀번호를 너무 많이 틀림", body = ErrorResponse),
         (status = 400, description = "본문이 JSON이 아니거나 형식이 틀림", body = ErrorResponse),
         (status = 401, description = "로그인이 필요함", body = ErrorResponse),
         (status = 422, description = "입력 검증 실패", body = ErrorResponse),
@@ -83,6 +84,8 @@ async fn change_password(
     user: AuthUser,
     AppJson(body): AppJson<ChangePasswordRequest>,
 ) -> Result<StatusCode, AppError> {
+    // Shares the login counter, so a stolen token does not allow unlimited guesses.
+    state.login_limiter.check(&user.username)?;
     let current_hash =
         sqlx::query_scalar!("SELECT password_hash FROM users WHERE id = $1", user.id)
             .fetch_one(&state.pool)
@@ -102,6 +105,7 @@ async fn change_password(
     )
     .execute(&state.pool)
     .await?;
+    state.login_limiter.reset(&user.username);
     Ok(StatusCode::NO_CONTENT)
 }
 
