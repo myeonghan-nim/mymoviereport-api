@@ -2,7 +2,7 @@
 
 영화를 찾아보고 감상 포스트를 남기는 서비스 mymoviereport의 API 서버입니다.
 2019년에 Django로 만든 팀 프로젝트의 백엔드를 Rust로 다시 썼습니다.
-화면은 `mymoviereport-web` 레포에서 Next.js로 따로 만듭니다.
+화면은 [mymoviereport-web](https://github.com/myeonghan-nim/mymoviereport-web) 레포에서 Next.js로 따로 만들었습니다.
 
 | 자리 | 선택 |
 | --- | --- |
@@ -32,6 +32,11 @@ docker compose run --rm api seed
 | http://localhost:8080/docs | API 문서 화면. 화면 스크립트를 CDN에서 받으므로 인터넷이 필요합니다. |
 | http://localhost:8080/openapi.json | OpenAPI 문서. 같은 내용이 레포의 `openapi.json`에 커밋되어 있습니다. |
 | http://localhost:8080/movies | 영화 목록 |
+
+![API 문서 화면](docs/screenshots/api-docs.jpg)
+
+화면까지 한 번에 띄우려면 mymoviereport-web 레포의 Compose를 씁니다.
+그쪽은 이 레포의 CI가 올린 컨테이너 이미지를 받아 씁니다.
 
 `compose.yaml`에 적힌 DB 비밀번호와 `JWT_SECRET`은 로컬에서만 쓰는 예시 값입니다.
 다른 사람이 접근할 수 있는 곳에 띄울 때는 환경 변수 `POSTGRES_PASSWORD`와 `JWT_SECRET`을 반드시 바꿔야 합니다.
