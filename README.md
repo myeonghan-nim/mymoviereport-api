@@ -1,6 +1,6 @@
 # mymoviereport-api
 
-영화를 찾아보고 감상 포스트를 남기는 서비스 mymoviereport의 API 서버입니다.
+영화를 찾아보고 감상문을 남기는 서비스 mymoviereport의 API 서버입니다.
 2019년에 Django로 만든 팀 프로젝트의 백엔드를 Rust로 다시 썼습니다.
 화면은 [mymoviereport-web](https://github.com/myeonghan-nim/mymoviereport-web) 레포에서 Next.js로 따로 만들었습니다.
 
