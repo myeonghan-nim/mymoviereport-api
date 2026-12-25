@@ -161,7 +161,7 @@ async fn tampered_and_expired_token_is_401(pool: PgPool) {
     let last = if token.ends_with('A') { 'Q' } else { 'A' };
     let tampered = format!("{}{last}", &token[..token.len() - 1]);
     let an_hour_ago = chrono::Utc::now().timestamp() - 3600;
-    let expired = Jwt::new(TEST_SECRET).issue_with_exp(me["id"].as_i64().unwrap(), an_hour_ago);
+    let expired = Jwt::new(TEST_SECRET).issue_with_exp(me["id"].as_i64().unwrap(), 0, an_hour_ago);
 
     for bad in [tampered, expired] {
         let (status, body) = app.get_as(&bad, "/me").await;

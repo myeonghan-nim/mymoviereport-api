@@ -8,6 +8,9 @@ const LIFETIME_DAYS: i64 = 7;
 struct Claims {
     sub: String,
     exp: i64,
+    // Tokens issued before this claim existed count as the first version.
+    #[serde(default)]
+    ver: i32,
 }
 
 #[derive(Clone)]
@@ -25,23 +28,27 @@ impl Jwt {
         }
     }
 
-    pub fn issue(&self, user_id: i64) -> String {
+    /// `version` is the user's `token_version` at this moment.
+    pub fn issue(&self, user_id: i64, version: i32) -> String {
         let exp = Utc::now() + Duration::days(LIFETIME_DAYS);
-        self.issue_with_exp(user_id, exp.timestamp())
+        self.issue_with_exp(user_id, version, exp.timestamp())
     }
 
     /// Public so that tests can make an already expired token.
-    pub fn issue_with_exp(&self, user_id: i64, exp: i64) -> String {
+    pub fn issue_with_exp(&self, user_id: i64, version: i32, exp: i64) -> String {
         let claims = Claims {
             sub: user_id.to_string(),
             exp,
+            ver: version,
         };
         encode(&Header::default(), &claims, &self.encoding).expect("HS256 with an HMAC key")
     }
 
-    /// The user id, or `None` when the signature is wrong or the token has expired.
-    pub fn verify(&self, token: &str) -> Option<i64> {
-        let data = decode::<Claims>(token, &self.decoding, &Validation::default()).ok()?;
-        data.claims.sub.parse().ok()
+    /// The user id and token version, or `None` when the signature is wrong or the token has expired.
+    pub fn verify(&self, token: &str) -> Option<(i64, i32)> {
+        let claims = decode::<Claims>(token, &self.decoding, &Validation::default())
+            .ok()?
+            .claims;
+        Some((claims.sub.parse().ok()?, claims.ver))
     }
 }

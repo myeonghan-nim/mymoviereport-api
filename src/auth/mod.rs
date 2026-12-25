@@ -25,7 +25,7 @@ pub struct Credentials {
 #[derive(Serialize, ToSchema)]
 pub struct TokenResponse {
     /// 7일 동안 유효한 접근 토큰. `Authorization: Bearer <token>`으로 보냅니다.
-    token: String,
+    pub(crate) token: String,
 }
 
 pub fn router() -> Router<AppState> {
@@ -88,7 +88,7 @@ async fn signup(
         _ => error.into(),
     })?;
 
-    let token = state.jwt.issue(id);
+    let token = state.jwt.issue(id, 0);
     Ok((StatusCode::CREATED, Json(TokenResponse { token })))
 }
 
@@ -116,21 +116,24 @@ async fn login(
     state.login_limiter.check(&body.username)?;
 
     let user = sqlx::query!(
-        "SELECT id, password_hash FROM users WHERE username = $1",
+        "SELECT id, password_hash, token_version FROM users WHERE username = $1",
         body.username
     )
     .fetch_optional(&state.pool)
     .await?;
-    let (id, hash) = match user {
-        Some(user) => (Some(user.id), Some(user.password_hash)),
+    let (found, hash) = match user {
+        Some(user) => (
+            Some((user.id, user.token_version)),
+            Some(user.password_hash),
+        ),
         None => (None, None),
     };
-    let id = match (password::verify(&body.password, hash).await?, id) {
-        (true, Some(id)) => id,
+    let (id, version) = match (password::verify(&body.password, hash).await?, found) {
+        (true, Some(found)) => found,
         _ => return Err(AppError::Unauthorized),
     };
 
     state.login_limiter.reset(&body.username);
-    let token = state.jwt.issue(id);
+    let token = state.jwt.issue(id, version);
     Ok(Json(TokenResponse { token }))
 }

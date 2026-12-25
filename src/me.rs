@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::auth::extract::AuthUser;
-use crate::auth::{password, validate_password};
+use crate::auth::{TokenResponse, password, validate_password};
 use crate::error::{AppError, ErrorResponse};
 use crate::extract::{AppJson, AppQuery};
 use crate::movies::{self, Genre, MovieSummary};
@@ -67,13 +67,13 @@ async fn get_me(
 
 /// 비밀번호를 바꿉니다
 ///
-/// 이미 받은 토큰은 만료될 때까지 그대로 쓸 수 있습니다.
+/// 이전에 받은 토큰은 모두 쓸 수 없게 되고, 응답의 새 토큰으로 이어서 씁니다.
 /// 현재 비밀번호를 15분 안에 5번 틀리면 429입니다. 로그인 횟수와는 따로 셉니다.
 #[utoipa::path(
     put, path = "/me/password", tag = "me", request_body = ChangePasswordRequest,
     security(("bearer" = [])),
     responses(
-        (status = 204, description = "바뀜"),
+        (status = 200, description = "바뀜", body = TokenResponse),
         (status = 429, description = "현재 비밀번호를 너무 많이 틀림", body = ErrorResponse),
         (status = 400, description = "본문이 JSON이 아니거나 형식이 틀림", body = ErrorResponse),
         (status = 401, description = "로그인이 필요함", body = ErrorResponse),
@@ -84,7 +84,7 @@ async fn change_password(
     State(state): State<AppState>,
     user: AuthUser,
     AppJson(body): AppJson<ChangePasswordRequest>,
-) -> Result<StatusCode, AppError> {
+) -> Result<Json<TokenResponse>, AppError> {
     // A stolen token must not allow unlimited guesses.
     state.password_limiter.check(&user.username)?;
     let current_hash =
@@ -99,15 +99,17 @@ async fn change_password(
     validate_password(&body.new_password)?;
 
     let new_hash = password::hash(&body.new_password).await?;
-    sqlx::query!(
-        "UPDATE users SET password_hash = $1 WHERE id = $2",
+    let version = sqlx::query_scalar!(
+        "UPDATE users SET password_hash = $1, token_version = token_version + 1
+         WHERE id = $2 RETURNING token_version",
         new_hash,
         user.id
     )
-    .execute(&state.pool)
+    .fetch_one(&state.pool)
     .await?;
     state.password_limiter.reset(&user.username);
-    Ok(StatusCode::NO_CONTENT)
+    let token = state.jwt.issue(user.id, version);
+    Ok(Json(TokenResponse { token }))
 }
 
 /// 탈퇴합니다. 내 포스트도 함께 지워집니다

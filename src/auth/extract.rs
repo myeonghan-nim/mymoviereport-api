@@ -36,12 +36,18 @@ impl FromRequestParts<AppState> for MaybeAuthUser {
             .ok()
             .and_then(|value| value.strip_prefix("Bearer "))
             .ok_or(AppError::Unauthorized)?;
-        let id = state.jwt.verify(token).ok_or(AppError::Unauthorized)?;
-        // Looked up on every request so that a deleted user's token stops working at once.
-        let user = sqlx::query_as!(AuthUser, "SELECT id, username FROM users WHERE id = $1", id)
-            .fetch_optional(&state.pool)
-            .await?
-            .ok_or(AppError::Unauthorized)?;
+        let (id, version) = state.jwt.verify(token).ok_or(AppError::Unauthorized)?;
+        // Looked up on every request so that a token stops working at once
+        // when its user is deleted or changes the password.
+        let user = sqlx::query_as!(
+            AuthUser,
+            "SELECT id, username FROM users WHERE id = $1 AND token_version = $2",
+            id,
+            version
+        )
+        .fetch_optional(&state.pool)
+        .await?
+        .ok_or(AppError::Unauthorized)?;
         Ok(Self(Some(user)))
     }
 }

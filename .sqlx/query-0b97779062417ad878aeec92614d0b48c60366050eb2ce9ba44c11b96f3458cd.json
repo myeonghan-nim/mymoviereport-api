@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, username FROM users WHERE id = $1",
+  "query": "SELECT id, username FROM users WHERE id = $1 AND token_version = $2",
   "describe": {
     "columns": [
       {
@@ -28,7 +28,8 @@
     ],
     "parameters": {
       "Left": [
-        "Int8"
+        "Int8",
+        "Int4"
       ]
     },
     "nullable": [
@@ -36,5 +37,5 @@
       false
     ]
   },
-  "hash": "358f243683ea759a066982024b15935c547aac60d82a4e5e2961dce893783853"
+  "hash": "0b97779062417ad878aeec92614d0b48c60366050eb2ce9ba44c11b96f3458cd"
 }

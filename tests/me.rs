@@ -52,8 +52,7 @@ async fn change_password_ok(pool: PgPool) {
 
     let (status, body) = change_password(&app, &token, TEST_PASSWORD, NEW_PASSWORD).await;
 
-    assert_eq!(status, StatusCode::NO_CONTENT);
-    assert_eq!(body, Value::Null);
+    assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(login(&app, TEST_PASSWORD).await, StatusCode::UNAUTHORIZED);
     assert_eq!(login(&app, NEW_PASSWORD).await, StatusCode::OK);
 }
@@ -144,6 +143,25 @@ async fn change_password_guesses_are_limited(pool: PgPool) {
     let (status, _) = change_password(&app, &token, TEST_PASSWORD, NEW_PASSWORD).await;
 
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+}
+
+/// Changing the password is how an owner cuts off a stolen token.
+#[sqlx::test(migrations = "./migrations")]
+async fn change_password_replaces_every_token(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let this_device = app.signup("alice").await;
+    let login = json!({ "username": "alice", "password": TEST_PASSWORD });
+    let (_, other_device) = app.post_json("/auth/login", login).await;
+    let other_device = other_device["token"].as_str().unwrap();
+
+    let (status, body) = change_password(&app, &this_device, TEST_PASSWORD, NEW_PASSWORD).await;
+
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let fresh = body["token"].as_str().unwrap();
+    for old in [this_device.as_str(), other_device] {
+        assert_eq!(app.get_as(old, "/me").await.0, StatusCode::UNAUTHORIZED);
+    }
+    assert_eq!(app.get_as(fresh, "/me").await.0, StatusCode::OK);
 }
 
 /// Whoever holds a stolen token must not be able to lock the owner out of logging in.

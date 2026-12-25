@@ -286,7 +286,7 @@
           "me"
         ],
         "summary": "비밀번호를 바꿉니다",
-        "description": "이미 받은 토큰은 만료될 때까지 그대로 쓸 수 있습니다.",
+        "description": "이전에 받은 토큰은 모두 쓸 수 없게 되고, 응답의 새 토큰으로 이어서 씁니다.\n현재 비밀번호를 15분 안에 5번 틀리면 429입니다. 로그인 횟수와는 따로 셉니다.",
         "operationId": "change_password",
         "requestBody": {
           "content": {
@@ -299,8 +299,15 @@
           "required": true
         },
         "responses": {
-          "204": {
-            "description": "바뀜"
+          "200": {
+            "description": "바뀜",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
           },
           "400": {
             "description": "본문이 JSON이 아니거나 형식이 틀림",
