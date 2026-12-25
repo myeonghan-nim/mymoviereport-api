@@ -31,6 +31,7 @@ Tests need PostgreSQL: `docker compose up -d db` and a `.env` copied from `.env.
 - Write the failing test first, watch it fail, then implement.
 - Do not write library calls from memory. Read the installed version's docs on docs.rs first.
 - SQL goes through the compile-time checked `sqlx::query!` family. After changing a query run `cargo sqlx prepare -- --all-targets` and commit `.sqlx/`.
+- After changing a route or a request or response type run `cargo run -- openapi` and commit `openapi.json`; the web repository builds its types from it.
 - Configuration comes only from environment variables. No secret value enters the repository.
 - Every route defines its own response type. Never serialize a `users` row.
 - Error bodies are `{ "error": { "code", "message" } }` with a Korean `message`.
