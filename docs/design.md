@@ -94,7 +94,7 @@
 
 | 자리 | 선택 |
 | --- | --- |
-| 언어 | Rust 안정판(작성 시점 1.100.1), edition은 최신 안정판 |
+| 언어 | Rust 안정판(구현 시점 1.101.0, `rust-toolchain.toml`에 고정), edition은 최신 안정판 |
 | 웹 | axum 0.8, tokio |
 | DB | sqlx 0.9와 PostgreSQL. 마이그레이션은 sqlx 내장 기능을 쓰고 서버가 뜰 때 적용합니다. |
 | API 명세 | utoipa로 OpenAPI 문서를 만들고 `/docs`에 화면을, `/openapi.json`에 원문을 냅니다. |
