@@ -7,7 +7,7 @@ use crate::{auth, me, movies, posts, users};
 #[openapi(
     info(
         title = "mymoviereport API",
-        description = "영화를 찾아보고 감상 포스트를 남기는 서비스의 API입니다."
+        description = "영화를 찾아보고 감상문을 남기는 서비스의 API입니다."
     ),
     paths(
         crate::health,
